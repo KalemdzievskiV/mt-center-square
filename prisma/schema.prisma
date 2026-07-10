@@ -1,0 +1,96 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model AdminUser {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordHash String
+  createdAt    DateTime @default(now())
+}
+
+/// Singleton row (id = 1) holding site-wide config and the default rate card.
+model Settings {
+  id Int @id @default(1)
+
+  // Default rate card, in Macedonian denars (MKD).
+  // A room may override any of these; see Room.price*.
+  defaultPrice4h        Int @default(1200)
+  defaultPriceOvernight Int @default(1500)
+  defaultPrice24h       Int @default(1800)
+
+  phone        String @default("+389 70 383 856")
+  email        String @default("")
+  addressMk    String @default("Кеј 13-ти Ноември, Скопје")
+  addressEn    String @default("Kej 13-ti Noemvri, Skopje")
+  facebookUrl  String @default("https://www.facebook.com/mtcentersquare")
+  instagramUrl String @default("https://www.instagram.com/mt_center_square/")
+  mapEmbedUrl  String @default("")
+
+  /// Basename of the homepage hero photo inside UPLOAD_DIR. Empty means
+  /// "fall back to the first apartment's cover photo".
+  heroImage String @default("")
+
+  heroTitleMk String @default("MT Center Square")
+  heroTitleEn String @default("MT Center Square")
+  heroSubMk   String @default("Апартмани во срцето на Скопје")
+  heroSubEn   String @default("Apartments in the heart of Skopje")
+
+  aboutMk String @default("")
+  aboutEn String @default("")
+
+  checkIn  String @default("15:00")
+  checkOut String @default("11:00")
+
+  updatedAt DateTime @updatedAt @default(now())
+}
+
+model Room {
+  id       String @id @default(cuid())
+  slug     String @unique
+  sortOrder Int   @default(0)
+  published Boolean @default(true)
+
+  nameMk String
+  nameEn String
+  descMk String @default("")
+  descEn String @default("")
+
+  capacity Int  @default(2)
+  sizeM2   Int?
+
+  /// Amenity keys resolved against the i18n amenity dictionary (e.g. "wifi", "ac").
+  amenities String[] @default([])
+
+  /// Null means "inherit the matching Settings.defaultPrice*".
+  price4h        Int?
+  priceOvernight Int?
+  price24h       Int?
+
+  images RoomImage[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([published, sortOrder])
+}
+
+model RoomImage {
+  id        String  @id @default(cuid())
+  roomId    String
+  room      Room    @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  /// Basename of the stored file inside UPLOAD_DIR. Never a path.
+  filename  String
+  alt       String  @default("")
+  sortOrder Int     @default(0)
+  isCover   Boolean @default(false)
+
+  createdAt DateTime @default(now())
+
+  @@index([roomId, sortOrder])
+}

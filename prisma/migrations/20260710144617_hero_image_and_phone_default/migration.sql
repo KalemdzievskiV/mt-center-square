@@ -1,0 +1,3 @@
+-- AlterTable
+ALTER TABLE "Settings" ADD COLUMN     "heroImage" TEXT NOT NULL DEFAULT '',
+ALTER COLUMN "phone" SET DEFAULT '+389 70 383 856';

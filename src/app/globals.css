@@ -1,0 +1,104 @@
+@import "tailwindcss";
+
+/* ---------------------------------------------------------------------------
+ * BRAND PALETTE — the only place colours are defined.
+ *
+ * Taken from the logo, which is exactly two colours: the near-black navy
+ * #0e151f (= ink-900) and white. The ramp below is that navy carried through
+ * to tints and shades; there is no third hue, because the brand doesn't have
+ * one. Nothing else in the codebase hard-codes a colour.
+ * ------------------------------------------------------------------------- */
+@theme {
+  --color-ink-50: #f3f6f9;
+  --color-ink-100: #e6ecf1;
+  --color-ink-200: #ccd6e0;
+  --color-ink-300: #a3b5c6;
+  --color-ink-400: #7089a3;
+  --color-ink-500: #48607a;
+  --color-ink-600: #2c3d52;
+  --color-ink-700: #1f2c3d;
+  --color-ink-800: #16202d;
+  --color-ink-900: #0e151f; /* the logo */
+  --color-ink-950: #080d14;
+
+  --color-paper: #f7f9fb;
+  --color-paper-dim: #eef2f6;
+
+  --font-sans:
+    var(--font-sans-custom), ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-display: var(--font-display-custom), ui-serif, Georgia, serif;
+
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Semantic aliases. Components reference these, never raw ramp steps, so a
+ * palette swap does not require touching component files.
+ *
+ * `accent` is the brand navy, for use on light surfaces. On dark surfaces the
+ * accent is the paper colour — components there use `on-dark` or `currentColor`
+ * rather than a second accent token. */
+@theme inline {
+  --color-background: var(--color-paper);
+  --color-foreground: var(--color-ink-900);
+  --color-surface: #ffffff;
+  --color-muted: var(--color-ink-500);
+  --color-border-subtle: var(--color-ink-200);
+  --color-accent: var(--color-ink-900);
+  --color-accent-strong: var(--color-ink-700);
+  --color-on-dark: var(--color-paper);
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background: var(--color-background);
+  color: var(--color-foreground);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Utilities used across the marketing pages. */
+@utility container-page {
+  width: 100%;
+  margin-inline: auto;
+  max-width: 80rem;
+  padding-inline: 1.25rem;
+}
+
+@media (min-width: 1024px) {
+  .container-page {
+    padding-inline: 2rem;
+  }
+}
+
+@utility text-balance-pretty {
+  text-wrap: balance;
+}
+
+::selection {
+  background: var(--color-ink-200);
+  color: var(--color-ink-950);
+}
+
+/* Focus ring — a mid tone, so it stays visible on both the dark hero and the
+ * light page body. */
+:focus-visible {
+  outline: 2px solid var(--color-ink-400);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
