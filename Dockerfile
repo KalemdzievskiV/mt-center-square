@@ -4,8 +4,9 @@
 # glibc prebuilds, which avoids a source compile at install time.
 FROM node:20-bookworm-slim AS base
 ENV NEXT_TELEMETRY_DISABLED=1
+# gosu drops privileges from the root entrypoint to the node user.
 RUN apt-get update \
-  && apt-get install -y --no-install-recommends openssl ca-certificates \
+  && apt-get install -y --no-install-recommends openssl ca-certificates gosu \
   && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 
@@ -38,10 +39,14 @@ COPY --from=builder --chown=node:node /app/prisma ./prisma
 COPY --from=builder --chown=node:node /app/prisma.config.ts ./prisma.config.ts
 COPY --from=builder --chown=node:node /app/scripts ./scripts
 COPY --from=builder --chown=node:node /app/package.json ./package.json
+RUN chmod +x scripts/docker-entrypoint.sh
 
-USER node
+# Deliberately NOT `USER node`: the entrypoint starts as root so it can chown
+# the freshly mounted volume, then drops to node with gosu before exec'ing the
+# app. Running as node here instead would leave the volume unwritable.
 ENV UPLOAD_DIR=/data/uploads
 EXPOSE 3000
 
-# Apply migrations, ensure an admin exists, then serve.
+# Fix volume ownership, drop to node, then: migrate, ensure admin, serve.
+ENTRYPOINT ["scripts/docker-entrypoint.sh"]
 CMD ["npm", "run", "start:migrate"]
