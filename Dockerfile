@@ -34,6 +34,10 @@ RUN mkdir -p /data/uploads && chown -R node:node /data
 COPY --from=builder --chown=node:node /app/node_modules ./node_modules
 COPY --from=builder --chown=node:node /app/.next ./.next
 COPY --from=builder --chown=node:node /app/public ./public
+# `next start` re-reads next.config at runtime for server settings such as
+# serverActions.bodySizeLimit. Without it here, the server silently falls back
+# to defaults (a 1 MB upload cap) even though the value is baked into .next.
+COPY --from=builder --chown=node:node /app/next.config.ts ./next.config.ts
 COPY --from=builder --chown=node:node /app/src/generated ./src/generated
 COPY --from=builder --chown=node:node /app/prisma ./prisma
 COPY --from=builder --chown=node:node /app/prisma.config.ts ./prisma.config.ts
