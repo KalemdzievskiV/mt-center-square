@@ -7,6 +7,14 @@ const prisma = new PrismaClient({
   adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL! }),
 });
 
+/** Site-wide default rate card, one row per number of guests. */
+const DEFAULT_TIERS = [
+  { guests: 1, price4h: 1000, priceOvernight: 1300, price24h: 1600 },
+  { guests: 2, price4h: 1200, priceOvernight: 1500, price24h: 1800 },
+  { guests: 3, price4h: 1400, priceOvernight: 1700, price24h: 2100 },
+  { guests: 4, price4h: 1600, priceOvernight: 2000, price24h: 2500 },
+];
+
 const SAMPLE_ROOMS = [
   {
     slug: "standard-apartment",
@@ -20,6 +28,8 @@ const SAMPLE_ROOMS = [
     capacity: 2,
     sizeM2: 28,
     amenities: ["wifi", "ac", "tv", "terrace", "privateBathroom"],
+    // No price tiers: inherits the site defaults at every guest count.
+    priceTiers: [],
   },
   {
     slug: "deluxe-apartment",
@@ -33,7 +43,10 @@ const SAMPLE_ROOMS = [
     capacity: 3,
     sizeM2: 42,
     amenities: ["wifi", "ac", "tv", "kitchen", "terrace", "privateBathroom"],
-    price24h: 2200,
+    // Overrides only the 24h price for 3 guests; the rest inherit the defaults.
+    priceTiers: [
+      { guests: 3, price4h: null, priceOvernight: null, price24h: 2200 },
+    ],
   },
   {
     slug: "family-suite",
@@ -55,9 +68,9 @@ const SAMPLE_ROOMS = [
       "privateBathroom",
       "parking",
     ],
-    price4h: 1600,
-    priceOvernight: 2000,
-    price24h: 2600,
+    priceTiers: [
+      { guests: 4, price4h: 1600, priceOvernight: 2000, price24h: 2600 },
+    ],
   },
 ];
 
@@ -84,13 +97,22 @@ async function main() {
     update: {},
     create: { id: 1 },
   });
-  console.log("✔ settings row ready (4h 1200 / overnight 1500 / 24h 1800 MKD)");
+  console.log("✔ settings row ready");
 
-  for (const room of SAMPLE_ROOMS) {
+  for (const tier of DEFAULT_TIERS) {
+    await prisma.defaultPriceTier.upsert({
+      where: { guests: tier.guests },
+      update: {},
+      create: tier,
+    });
+  }
+  console.log(`✔ ${DEFAULT_TIERS.length} default price tiers ready`);
+
+  for (const { priceTiers, ...room } of SAMPLE_ROOMS) {
     await prisma.room.upsert({
       where: { slug: room.slug },
       update: {},
-      create: room,
+      create: { ...room, priceTiers: { create: priceTiers } },
     });
   }
   console.log(`✔ ${SAMPLE_ROOMS.length} sample rooms ready`);

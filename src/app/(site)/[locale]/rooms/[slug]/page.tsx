@@ -3,12 +3,12 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { isLocale } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
-import { getRoomBySlug, getSettings } from "@/lib/data";
-import { formatDenars, resolveRates } from "@/lib/pricing";
+import { getRoomBySlug, getDefaultPriceTiers } from "@/lib/data";
+import { guestOptions, resolveRates, type RateCard } from "@/lib/pricing";
 import { imageUrl } from "@/lib/image-url";
 import { ImageGrid } from "@/components/site/lightbox";
+import { RatesPanel } from "@/components/site/rates-panel";
 import { Reveal } from "@/components/ui/reveal";
-import { ButtonLink } from "@/components/ui/button";
 
 export const dynamic = "force-dynamic";
 
@@ -34,12 +34,27 @@ export default async function RoomPage({ params }: { params: Params }) {
   if (!isLocale(locale)) notFound();
 
   const dict = getDictionary(locale);
-  const [settings, room] = await Promise.all([getSettings(), getRoomBySlug(slug)]);
+  const [defaultTiers, room] = await Promise.all([
+    getDefaultPriceTiers(),
+    getRoomBySlug(slug),
+  ]);
   if (!room) notFound();
 
   const name = locale === "mk" ? room.nameMk : room.nameEn;
   const description = locale === "mk" ? room.descMk : room.descEn;
-  const rates = resolveRates(room, settings);
+
+  const guests = guestOptions(room.capacity, room.priceTiers, defaultTiers);
+  const ratesByGuests: Record<number, Partial<RateCard>> = Object.fromEntries(
+    guests.map((count) => [
+      count,
+      resolveRates(count, room.priceTiers, defaultTiers),
+    ]),
+  );
+  // Prefer showing the full-capacity price; fall back to the largest priced tier.
+  const defaultGuests = guests.includes(room.capacity)
+    ? room.capacity
+    : (guests[guests.length - 1] ?? 1);
+
   const [cover, ...rest] = room.images;
 
   return (
@@ -130,44 +145,14 @@ export default async function RoomPage({ params }: { params: Params }) {
 
         <aside className="lg:sticky lg:top-28 lg:self-start">
           <Reveal delay={0.05}>
-            <div className="rounded-2xl border border-border-subtle bg-surface p-8">
-              <h2 className="font-display text-2xl font-semibold text-ink-900">
-                {dict.rates.title}
-              </h2>
-              <dl className="mt-6 space-y-4">
-                {[
-                  { label: dict.rates.fourHours, amount: rates.fourHours },
-                  { label: dict.rates.overnight, amount: rates.overnight },
-                  {
-                    label: dict.rates.twentyFourHours,
-                    amount: rates.twentyFourHours,
-                  },
-                ].map((tier) => (
-                  <div
-                    key={tier.label}
-                    className="flex items-baseline justify-between border-b border-border-subtle pb-4 last:border-0 last:pb-0"
-                  >
-                    <dt className="text-sm text-muted">{tier.label}</dt>
-                    <dd className="font-display text-2xl font-semibold text-ink-900 lining-nums tabular-nums">
-                      {formatDenars(tier.amount, locale)}
-                      <span className="ml-1.5 font-sans text-xs font-normal text-muted">
-                        {dict.rates.currency}
-                      </span>
-                    </dd>
-                  </div>
-                ))}
-              </dl>
-              <ButtonLink
-                href={`/${locale}/contact`}
-                className="mt-8 w-full"
-                size="lg"
-              >
-                {dict.nav.bookNow}
-              </ButtonLink>
-              <p className="mt-5 text-xs leading-relaxed text-muted">
-                {dict.rates.note}
-              </p>
-            </div>
+            <RatesPanel
+              guestOptions={guests}
+              ratesByGuests={ratesByGuests}
+              defaultGuests={defaultGuests}
+              locale={locale}
+              dict={dict}
+              bookHref={`/${locale}/contact`}
+            />
           </Reveal>
         </aside>
       </section>

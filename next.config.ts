@@ -10,6 +10,11 @@ const nextConfig: NextConfig = {
       // enforces the per-file limit and re-encodes each image.
       bodySizeLimit: "30mb",
     },
+    // middleware.ts matches /admin/:path*, so uploads to /admin/rooms/[id] are
+    // also buffered by middleware, which has its own 10 MB default cap separate
+    // from serverActions.bodySizeLimit above. Raise it to match, or multi-photo
+    // uploads get truncated mid-request ("Unexpected end of form").
+    middlewareClientMaxBodySize: "30mb",
   },
 };
 

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { isLocale } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
-import { getPublishedRooms, getSettings } from "@/lib/data";
+import { getPublishedRooms, getDefaultPriceTiers } from "@/lib/data";
 import { RoomCard } from "@/components/site/room-card";
 import { Reveal } from "@/components/ui/reveal";
 import { PageHeader } from "@/components/site/page-header";
@@ -28,8 +28,8 @@ export default async function RoomsPage({
   if (!isLocale(locale)) notFound();
 
   const dict = getDictionary(locale);
-  const [settings, rooms] = await Promise.all([
-    getSettings(),
+  const [defaultTiers, rooms] = await Promise.all([
+    getDefaultPriceTiers(),
     getPublishedRooms(),
   ]);
 
@@ -46,7 +46,7 @@ export default async function RoomsPage({
               <Reveal key={room.id} delay={(i % 3) * 0.1}>
                 <RoomCard
                   room={room}
-                  defaults={settings}
+                  defaults={defaultTiers}
                   locale={locale}
                   dict={dict}
                 />

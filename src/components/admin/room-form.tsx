@@ -12,8 +12,9 @@ import {
   keptInList,
   type FormState,
 } from "@/lib/form-state";
-import type { RateDefaults, RoomWithImages } from "@/lib/types";
+import type { DefaultPriceTier, RoomWithImages } from "@/lib/types";
 import { Field, Input, Textarea, Checkbox, Panel } from "./fields";
+import { PriceTierRows } from "./price-tier-rows";
 import { Button } from "@/components/ui/button";
 
 const en = getDictionary("en");
@@ -35,12 +36,12 @@ function ErrorText({ message }: { message?: string }) {
 export function RoomForm({
   action,
   room,
-  defaults,
+  defaultTiers,
   submitLabel,
 }: {
   action: (state: FormState, formData: FormData) => Promise<FormState>;
   room?: RoomWithImages;
-  defaults: RateDefaults;
+  defaultTiers: DefaultPriceTier[];
   submitLabel: string;
 }) {
   const [state, formAction] = useActionState(action, emptyFormState);
@@ -49,6 +50,17 @@ export function RoomForm({
 
   const errors = state.errors;
   const v = state.values;
+
+  const defaultsByGuests = Object.fromEntries(
+    defaultTiers.map((tier) => [
+      tier.guests,
+      {
+        price4h: tier.price4h,
+        priceOvernight: tier.priceOvernight,
+        price24h: tier.price24h,
+      },
+    ]),
+  );
 
   return (
     <form action={formAction} className="space-y-6">
@@ -195,49 +207,14 @@ export function RoomForm({
 
       <Panel
         title="Pricing"
-        description="Leave a field empty to use the site default shown beneath it."
+        description="Set prices per number of guests, in Macedonian denars. Leave a price blank to inherit the site default for that guest count (shown as the placeholder). Guest counts you don't list here fall back to the site defaults."
       >
-        <div className="grid gap-5 sm:grid-cols-3">
-          <Field
-            label="4 hours (MKD)"
-            hint={`Default: ${defaults.defaultPrice4h}`}
-          >
-            <Input
-              name="price4h"
-              type="number"
-              min={0}
-              placeholder={String(defaults.defaultPrice4h)}
-              defaultValue={keep(v, "price4h", room?.price4h)}
-            />
-            <ErrorText message={errors.price4h} />
-          </Field>
-          <Field
-            label="Overnight (MKD)"
-            hint={`Default: ${defaults.defaultPriceOvernight}`}
-          >
-            <Input
-              name="priceOvernight"
-              type="number"
-              min={0}
-              placeholder={String(defaults.defaultPriceOvernight)}
-              defaultValue={keep(v, "priceOvernight", room?.priceOvernight)}
-            />
-            <ErrorText message={errors.priceOvernight} />
-          </Field>
-          <Field
-            label="24 hours (MKD)"
-            hint={`Default: ${defaults.defaultPrice24h}`}
-          >
-            <Input
-              name="price24h"
-              type="number"
-              min={0}
-              placeholder={String(defaults.defaultPrice24h)}
-              defaultValue={keep(v, "price24h", room?.price24h)}
-            />
-            <ErrorText message={errors.price24h} />
-          </Field>
-        </div>
+        <PriceTierRows
+          initial={room?.priceTiers ?? []}
+          defaultsByGuests={defaultsByGuests}
+          required={false}
+          errorMessage={errors.priceTiers ?? errors.form}
+        />
       </Panel>
 
       <div className="flex items-center gap-3">

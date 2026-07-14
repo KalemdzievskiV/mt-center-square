@@ -4,8 +4,9 @@ import { useActionState } from "react";
 import { useFormStatus } from "react-dom";
 import { updateSettings } from "@/app/(admin)/admin/actions";
 import { emptyFormState, keep } from "@/lib/form-state";
-import type { Settings } from "@/lib/types";
+import type { DefaultPriceTier, Settings } from "@/lib/types";
 import { Field, Input, Textarea, Panel } from "./fields";
+import { PriceTierRows } from "./price-tier-rows";
 import { Button } from "@/components/ui/button";
 
 function SaveButton() {
@@ -22,7 +23,13 @@ function ErrorText({ message }: { message?: string }) {
   return <span className="mt-1.5 block text-xs text-red-600">{message}</span>;
 }
 
-export function SettingsForm({ settings }: { settings: Settings }) {
+export function SettingsForm({
+  settings,
+  defaultTiers,
+}: {
+  settings: Settings;
+  defaultTiers: DefaultPriceTier[];
+}) {
   const [state, formAction] = useActionState(updateSettings, emptyFormState);
   const errors = state.errors;
   const v = state.values;
@@ -44,40 +51,13 @@ export function SettingsForm({ settings }: { settings: Settings }) {
 
       <Panel
         title="Default rates"
-        description="Used by every apartment that does not override the price. In Macedonian denars."
+        description="Used by every apartment that does not set its own price for a guest count. One row per number of guests, in Macedonian denars."
       >
-        <div className="grid gap-5 sm:grid-cols-3">
-          <Field label="4 hours">
-            <Input
-              name="defaultPrice4h"
-              type="number"
-              min={0}
-              defaultValue={keep(v, "defaultPrice4h", settings.defaultPrice4h)}
-              required
-            />
-            <ErrorText message={errors.defaultPrice4h} />
-          </Field>
-          <Field label="Overnight">
-            <Input
-              name="defaultPriceOvernight"
-              type="number"
-              min={0}
-              defaultValue={keep(v, "defaultPriceOvernight", settings.defaultPriceOvernight)}
-              required
-            />
-            <ErrorText message={errors.defaultPriceOvernight} />
-          </Field>
-          <Field label="24 hours">
-            <Input
-              name="defaultPrice24h"
-              type="number"
-              min={0}
-              defaultValue={keep(v, "defaultPrice24h", settings.defaultPrice24h)}
-              required
-            />
-            <ErrorText message={errors.defaultPrice24h} />
-          </Field>
-        </div>
+        <PriceTierRows
+          initial={defaultTiers}
+          required={true}
+          errorMessage={errors.priceTiers ?? errors.form}
+        />
       </Panel>
 
       <Panel title="Homepage">

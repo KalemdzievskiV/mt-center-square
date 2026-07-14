@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { requireSession } from "@/lib/auth";
-import { getSettings } from "@/lib/data";
+import { getDefaultPriceTiers } from "@/lib/data";
 import { RoomForm } from "@/components/admin/room-form";
 import { createRoom } from "../../../actions";
 
@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 
 export default async function NewRoomPage() {
   await requireSession();
-  const settings = await getSettings();
+  const defaultTiers = await getDefaultPriceTiers();
 
   return (
     <div className="space-y-8">
@@ -27,7 +27,7 @@ export default async function NewRoomPage() {
 
       <RoomForm
         action={createRoom}
-        defaults={settings}
+        defaultTiers={defaultTiers}
         submitLabel="Create apartment"
       />
     </div>

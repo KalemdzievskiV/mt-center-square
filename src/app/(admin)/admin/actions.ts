@@ -27,6 +27,24 @@ function revalidateSite() {
   revalidatePath("/", "layout");
 }
 
+/**
+ * Pull the variable-length price-tier rows out of FormData. Every rendered row
+ * emits exactly one of each field (in DOM order), so the four arrays stay
+ * index-aligned — the same repeated-name convention as `amenities`.
+ */
+function readTierRows(formData: FormData) {
+  const guests = formData.getAll("tierGuests").map(String);
+  const price4h = formData.getAll("tierPrice4h").map(String);
+  const priceOvernight = formData.getAll("tierPriceOvernight").map(String);
+  const price24h = formData.getAll("tierPrice24h").map(String);
+  return guests.map((count, i) => ({
+    guests: count,
+    price4h: price4h[i] ?? "",
+    priceOvernight: priceOvernight[i] ?? "",
+    price24h: price24h[i] ?? "",
+  }));
+}
+
 function readRoomForm(formData: FormData) {
   const values: FormValues = {
     slug: String(formData.get("slug") ?? ""),
@@ -37,15 +55,13 @@ function readRoomForm(formData: FormData) {
     capacity: String(formData.get("capacity") ?? "2"),
     sizeM2: String(formData.get("sizeM2") ?? ""),
     amenities: formData.getAll("amenities").map(String),
-    price4h: String(formData.get("price4h") ?? ""),
-    priceOvernight: String(formData.get("priceOvernight") ?? ""),
-    price24h: String(formData.get("price24h") ?? ""),
     sortOrder: String(formData.get("sortOrder") ?? "0"),
     published: formData.get("published") === "on" ? "on" : "",
   };
   const parsed = roomSchema.safeParse({
     ...values,
     published: values.published === "on",
+    priceTiers: readTierRows(formData),
   });
   return { parsed, values };
 }
@@ -59,10 +75,17 @@ async function persistRoom(id: string | null, data: RoomInput) {
     return { slug: "Another apartment already uses this slug." };
   }
 
+  const { priceTiers, ...fields } = data;
   if (id) {
-    await prisma.room.update({ where: { id }, data });
+    // Replace the whole tier set in one nested write.
+    await prisma.room.update({
+      where: { id },
+      data: { ...fields, priceTiers: { deleteMany: {}, create: priceTiers } },
+    });
   } else {
-    await prisma.room.create({ data });
+    await prisma.room.create({
+      data: { ...fields, priceTiers: { create: priceTiers } },
+    });
   }
   return null;
 }
@@ -297,9 +320,6 @@ export async function updateSettings(
 
   const raw = Object.fromEntries(
     [
-      "defaultPrice4h",
-      "defaultPriceOvernight",
-      "defaultPrice24h",
       "phone",
       "email",
       "addressMk",
@@ -318,7 +338,10 @@ export async function updateSettings(
     ].map((key) => [key, String(formData.get(key) ?? "")]),
   );
 
-  const parsed = settingsSchema.safeParse(raw);
+  const parsed = settingsSchema.safeParse({
+    ...raw,
+    priceTiers: readTierRows(formData),
+  });
   if (!parsed.success) {
     return fail(
       "Please correct the highlighted fields.",
@@ -327,11 +350,20 @@ export async function updateSettings(
     );
   }
 
-  await prisma.settings.upsert({
-    where: { id: 1 },
-    update: parsed.data,
-    create: { id: 1, ...parsed.data },
-  });
+  const { priceTiers, ...settingsFields } = parsed.data;
+
+  // DefaultPriceTier has no FK to Settings, so replace the set explicitly.
+  // Wrapped in a transaction so a partial write can never leave the site with
+  // no default rate card.
+  await prisma.$transaction([
+    prisma.settings.upsert({
+      where: { id: 1 },
+      update: settingsFields,
+      create: { id: 1, ...settingsFields },
+    }),
+    prisma.defaultPriceTier.deleteMany({}),
+    prisma.defaultPriceTier.createMany({ data: priceTiers }),
+  ]);
 
   revalidateSite();
   revalidatePath("/admin/settings");

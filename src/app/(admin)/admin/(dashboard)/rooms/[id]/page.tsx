@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireSession } from "@/lib/auth";
-import { getRoomByIdForAdmin, getSettings } from "@/lib/data";
+import { getRoomByIdForAdmin, getDefaultPriceTiers } from "@/lib/data";
 import { RoomForm } from "@/components/admin/room-form";
 import { ImageManager } from "@/components/admin/image-manager";
 import { DeleteRoomButton } from "@/components/admin/delete-room-button";
@@ -17,9 +17,9 @@ export default async function EditRoomPage({
   await requireSession();
   const { id } = await params;
 
-  const [room, settings] = await Promise.all([
+  const [room, defaultTiers] = await Promise.all([
     getRoomByIdForAdmin(id),
-    getSettings(),
+    getDefaultPriceTiers(),
   ]);
   if (!room) notFound();
 
@@ -52,7 +52,7 @@ export default async function EditRoomPage({
       <RoomForm
         action={updateRoom}
         room={room}
-        defaults={settings}
+        defaultTiers={defaultTiers}
         submitLabel="Save changes"
       />
     </div>

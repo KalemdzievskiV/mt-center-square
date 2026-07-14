@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
-import { getSettings } from "@/lib/data";
+import { getDefaultPriceTiers } from "@/lib/data";
 import { requireSession } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
@@ -8,23 +8,18 @@ export const dynamic = "force-dynamic";
 export default async function AdminOverview() {
   await requireSession();
 
-  const [settings, roomCount, publishedCount, imageCount] = await Promise.all([
-    getSettings(),
-    prisma.room.count(),
-    prisma.room.count({ where: { published: true } }),
-    prisma.roomImage.count(),
-  ]);
+  const [defaultTiers, roomCount, publishedCount, imageCount] =
+    await Promise.all([
+      getDefaultPriceTiers(),
+      prisma.room.count(),
+      prisma.room.count({ where: { published: true } }),
+      prisma.roomImage.count(),
+    ]);
 
   const stats = [
     { label: "Apartments", value: roomCount },
     { label: "Published", value: publishedCount },
     { label: "Photos", value: imageCount },
-  ];
-
-  const rates = [
-    { label: "4 hours", value: settings.defaultPrice4h },
-    { label: "Overnight", value: settings.defaultPriceOvernight },
-    { label: "24 hours", value: settings.defaultPrice24h },
   ];
 
   return (
@@ -57,7 +52,8 @@ export default async function AdminOverview() {
           <div>
             <h2 className="text-lg font-semibold">Default rates</h2>
             <p className="mt-1 text-sm text-ink-500">
-              Applied to every apartment that does not set its own price.
+              Per number of guests. Applied to every apartment that does not set
+              its own price for that guest count.
             </p>
           </div>
           <Link
@@ -68,19 +64,47 @@ export default async function AdminOverview() {
           </Link>
         </div>
 
-        <dl className="mt-6 grid gap-4 sm:grid-cols-3">
-          {rates.map((rate) => (
-            <div key={rate.label} className="rounded-lg bg-ink-50 p-5">
-              <dt className="text-xs uppercase tracking-[0.16em] text-ink-400">
-                {rate.label}
-              </dt>
-              <dd className="mt-1.5 text-2xl font-semibold tabular-nums">
-                {rate.value.toLocaleString("mk-MK")}{" "}
-                <span className="text-sm font-normal text-ink-400">MKD</span>
-              </dd>
-            </div>
-          ))}
-        </dl>
+        {defaultTiers.length === 0 ? (
+          <p className="mt-6 text-sm text-ink-500">
+            No default prices set yet.{" "}
+            <Link
+              href="/admin/settings"
+              className="text-ink-700 underline-offset-4 hover:underline"
+            >
+              Add them
+            </Link>
+            .
+          </p>
+        ) : (
+          <div className="mt-6 overflow-x-auto">
+            <table className="w-full min-w-[28rem] text-sm">
+              <thead>
+                <tr className="text-left text-xs uppercase tracking-[0.16em] text-ink-400">
+                  <th className="pb-3 font-medium">Guests</th>
+                  <th className="pb-3 text-right font-medium">4 hours</th>
+                  <th className="pb-3 text-right font-medium">Overnight</th>
+                  <th className="pb-3 text-right font-medium">24 hours</th>
+                </tr>
+              </thead>
+              <tbody className="tabular-nums">
+                {defaultTiers.map((tier) => (
+                  <tr key={tier.id} className="border-t border-ink-100">
+                    <td className="py-2.5 font-medium">{tier.guests}</td>
+                    <td className="py-2.5 text-right">
+                      {tier.price4h.toLocaleString("mk-MK")}
+                    </td>
+                    <td className="py-2.5 text-right">
+                      {tier.priceOvernight.toLocaleString("mk-MK")}
+                    </td>
+                    <td className="py-2.5 text-right">
+                      {tier.price24h.toLocaleString("mk-MK")}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
 
       <div className="flex flex-wrap gap-3">

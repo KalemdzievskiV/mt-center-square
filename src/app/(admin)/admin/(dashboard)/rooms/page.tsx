@@ -1,17 +1,17 @@
 import Link from "next/link";
 import { requireSession } from "@/lib/auth";
-import { getAllRoomsForAdmin, getSettings } from "@/lib/data";
+import { getAllRoomsForAdmin, getDefaultPriceTiers } from "@/lib/data";
 import { imageUrl } from "@/lib/image-url";
-import { resolveRates } from "@/lib/pricing";
+import { lowestRate } from "@/lib/pricing";
 import { toggleRoomPublished } from "../../actions";
 
 export const dynamic = "force-dynamic";
 
 export default async function AdminRoomsPage() {
   await requireSession();
-  const [rooms, settings] = await Promise.all([
+  const [rooms, defaultTiers] = await Promise.all([
     getAllRoomsForAdmin(),
-    getSettings(),
+    getDefaultPriceTiers(),
   ]);
 
   return (
@@ -45,7 +45,7 @@ export default async function AdminRoomsPage() {
         <ul className="space-y-3">
           {rooms.map((room) => {
             const cover = room.images[0];
-            const rates = resolveRates(room, settings);
+            const from = lowestRate(room.capacity, room.priceTiers, defaultTiers);
             return (
               <li
                 key={room.id}
@@ -86,10 +86,17 @@ export default async function AdminRoomsPage() {
                   </p>
                 </div>
 
-                <div className="text-right text-sm tabular-nums text-ink-600">
-                  <p>{rates.fourHours.toLocaleString("mk-MK")} / 4h</p>
-                  <p>{rates.overnight.toLocaleString("mk-MK")} / night</p>
-                  <p>{rates.twentyFourHours.toLocaleString("mk-MK")} / 24h</p>
+                <div className="text-right text-sm text-ink-600">
+                  <p className="tabular-nums">
+                    {from === undefined
+                      ? "No price"
+                      : `from ${from.toLocaleString("mk-MK")} MKD`}
+                  </p>
+                  <p className="mt-0.5 text-xs text-ink-400">
+                    {room.priceTiers.length === 0
+                      ? "site defaults"
+                      : `${room.priceTiers.length} custom tier(s)`}
+                  </p>
                 </div>
 
                 <div className="flex items-center gap-2">

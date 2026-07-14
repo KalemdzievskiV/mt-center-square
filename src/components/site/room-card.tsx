@@ -1,9 +1,9 @@
 import Link from "next/link";
 import type { Locale } from "@/i18n/config";
 import type { Dictionary } from "@/i18n/dictionaries";
-import { formatDenars, lowestRate, resolveRates } from "@/lib/pricing";
+import { formatDenars, lowestRate } from "@/lib/pricing";
 import { imageUrl } from "@/lib/image-url";
-import type { RateDefaults, RoomWithImages } from "@/lib/types";
+import type { DefaultPriceTier, RoomWithImages } from "@/lib/types";
 
 export function RoomCard({
   room,
@@ -12,14 +12,14 @@ export function RoomCard({
   dict,
 }: {
   room: RoomWithImages;
-  defaults: RateDefaults;
+  defaults: DefaultPriceTier[];
   locale: Locale;
   dict: Dictionary;
 }) {
   const cover = room.images[0];
   const name = locale === "mk" ? room.nameMk : room.nameEn;
   const description = locale === "mk" ? room.descMk : room.descEn;
-  const from = lowestRate(resolveRates(room, defaults));
+  const from = lowestRate(room.capacity, room.priceTiers, defaults);
 
   return (
     <Link
@@ -42,7 +42,9 @@ export function RoomCard({
         )}
         {/* Right-aligned: the supplied photos carry a logo watermark bottom-left. */}
         <div className="absolute right-4 bottom-4 rounded-full bg-ink-950/75 px-4 py-1.5 text-xs text-on-dark backdrop-blur-sm">
-          {dict.rates.from} {formatDenars(from, locale)} {dict.rates.currency}
+          {from === undefined
+            ? dict.rates.unavailable
+            : `${dict.rates.from} ${formatDenars(from, locale)} ${dict.rates.currency}`}
         </div>
       </div>
 

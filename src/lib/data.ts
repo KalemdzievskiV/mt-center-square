@@ -15,32 +15,43 @@ const imagesOrdered = {
   orderBy: [{ isCover: "desc" as const }, { sortOrder: "asc" as const }],
 };
 
+/** Room fetches always carry images and price tiers, both in a stable order. */
+const roomRelations = {
+  images: imagesOrdered,
+  priceTiers: { orderBy: { guests: "asc" as const } },
+};
+
+/** The site-wide default rate card, one row per guest count. */
+export async function getDefaultPriceTiers() {
+  return prisma.defaultPriceTier.findMany({ orderBy: { guests: "asc" } });
+}
+
 export async function getPublishedRooms() {
   return prisma.room.findMany({
     where: { published: true },
     orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
-    include: { images: imagesOrdered },
+    include: roomRelations,
   });
 }
 
 export async function getRoomBySlug(slug: string) {
   return prisma.room.findFirst({
     where: { slug, published: true },
-    include: { images: imagesOrdered },
+    include: roomRelations,
   });
 }
 
 export async function getAllRoomsForAdmin() {
   return prisma.room.findMany({
     orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
-    include: { images: imagesOrdered },
+    include: roomRelations,
   });
 }
 
 export async function getRoomByIdForAdmin(id: string) {
   return prisma.room.findUnique({
     where: { id },
-    include: { images: imagesOrdered },
+    include: roomRelations,
   });
 }
 

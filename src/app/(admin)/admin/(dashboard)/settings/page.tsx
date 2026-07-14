@@ -1,5 +1,5 @@
 import { requireSession } from "@/lib/auth";
-import { getSettings } from "@/lib/data";
+import { getSettings, getDefaultPriceTiers } from "@/lib/data";
 import { SettingsForm } from "@/components/admin/settings-form";
 import { HeroImageForm } from "@/components/admin/hero-image-form";
 import { PasswordForm } from "@/components/admin/password-form";
@@ -8,7 +8,10 @@ export const dynamic = "force-dynamic";
 
 export default async function SettingsPage() {
   const session = await requireSession();
-  const settings = await getSettings();
+  const [settings, defaultTiers] = await Promise.all([
+    getSettings(),
+    getDefaultPriceTiers(),
+  ]);
 
   return (
     <div className="space-y-8">
@@ -19,7 +22,7 @@ export default async function SettingsPage() {
         </p>
       </div>
       <HeroImageForm heroImage={settings.heroImage} />
-      <SettingsForm settings={settings} />
+      <SettingsForm settings={settings} defaultTiers={defaultTiers} />
       <PasswordForm email={session.email} />
     </div>
   );

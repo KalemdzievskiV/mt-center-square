@@ -1,7 +1,8 @@
 import { notFound } from "next/navigation";
 import { isLocale } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
-import { getPublishedRooms, getSettings } from "@/lib/data";
+import { getPublishedRooms, getSettings, getDefaultPriceTiers } from "@/lib/data";
+import { defaultRateCard } from "@/lib/pricing";
 import { imageUrl } from "@/lib/image-url";
 import { Hero } from "@/components/site/hero";
 import { RateCards } from "@/components/site/rate-card";
@@ -21,9 +22,10 @@ export default async function HomePage({
   if (!isLocale(locale)) notFound();
 
   const dict = getDictionary(locale);
-  const [settings, rooms] = await Promise.all([
+  const [settings, rooms, defaultTiers] = await Promise.all([
     getSettings(),
     getPublishedRooms(),
+    getDefaultPriceTiers(),
   ]);
 
   // An explicitly chosen hero wins; otherwise fall back to the first cover photo
@@ -37,11 +39,7 @@ export default async function HomePage({
   const subtitle = locale === "mk" ? settings.heroSubMk : settings.heroSubEn;
   const about = locale === "mk" ? settings.aboutMk : settings.aboutEn;
 
-  const defaultRates = {
-    fourHours: settings.defaultPrice4h,
-    overnight: settings.defaultPriceOvernight,
-    twentyFourHours: settings.defaultPrice24h,
-  };
+  const defaultRates = defaultRateCard(defaultTiers);
 
   return (
     <>
@@ -63,25 +61,27 @@ export default async function HomePage({
         </section>
       )}
 
-      <section className="border-y border-border-subtle bg-paper-dim py-24 md:py-32">
-        <div className="container-page">
-          <SectionHeading
-            title={dict.rates.title}
-            subtitle={dict.rates.subtitle}
-          />
-          <RateCards
-            rates={defaultRates}
-            dict={dict}
-            locale={locale}
-            className="mt-14"
-          />
-          <Reveal delay={0.3}>
-            <p className="mt-10 text-center text-sm text-muted">
-              {dict.rates.note}
-            </p>
-          </Reveal>
-        </div>
-      </section>
+      {defaultRates && (
+        <section className="border-y border-border-subtle bg-paper-dim py-24 md:py-32">
+          <div className="container-page">
+            <SectionHeading
+              title={dict.rates.title}
+              subtitle={dict.rates.subtitle}
+            />
+            <RateCards
+              rates={defaultRates}
+              dict={dict}
+              locale={locale}
+              className="mt-14"
+            />
+            <Reveal delay={0.3}>
+              <p className="mt-10 text-center text-sm text-muted">
+                {dict.rates.note}
+              </p>
+            </Reveal>
+          </div>
+        </section>
+      )}
 
       <section className="container-page py-24 md:py-32">
         <SectionHeading
@@ -97,7 +97,7 @@ export default async function HomePage({
               <Reveal key={room.id} delay={i * 0.1}>
                 <RoomCard
                   room={room}
-                  defaults={settings}
+                  defaults={defaultTiers}
                   locale={locale}
                   dict={dict}
                 />

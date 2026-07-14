@@ -10,6 +10,42 @@ const optionalInt = z
   .union([z.literal(""), z.coerce.number().int().min(1).max(10_000)])
   .transform((value) => (value === "" ? null : value));
 
+const requiredPrice = z.coerce.number().int().min(0).max(1_000_000);
+
+const tierGuests = z.coerce.number().int().min(1).max(30);
+
+/** Reject two rows sharing a guest count — each count may be priced only once. */
+function uniqueGuests<T extends { guests: number }>(rows: T[]): boolean {
+  return new Set(rows.map((row) => row.guests)).size === rows.length;
+}
+
+/** Per-room price tiers: each duration may be left blank to inherit the default. */
+export const roomPriceTiersSchema = z
+  .array(
+    z.object({
+      guests: tierGuests,
+      price4h: optionalPrice,
+      priceOvernight: optionalPrice,
+      price24h: optionalPrice,
+    }),
+  )
+  .max(30)
+  .refine(uniqueGuests, { message: "Each guest count can only be added once." });
+
+/** Site-wide default tiers: every price is required (nothing to inherit from). */
+export const defaultPriceTiersSchema = z
+  .array(
+    z.object({
+      guests: tierGuests,
+      price4h: requiredPrice,
+      priceOvernight: requiredPrice,
+      price24h: requiredPrice,
+    }),
+  )
+  .min(1, "Add at least one guest-count price.")
+  .max(30)
+  .refine(uniqueGuests, { message: "Each guest count can only be added once." });
+
 const amenityKey = z.enum(AMENITY_KEYS as [string, ...string[]]);
 
 export const slugSchema = z
@@ -31,9 +67,7 @@ export const roomSchema = z.object({
   capacity: z.coerce.number().int().min(1).max(30),
   sizeM2: optionalInt,
   amenities: z.array(amenityKey),
-  price4h: optionalPrice,
-  priceOvernight: optionalPrice,
-  price24h: optionalPrice,
+  priceTiers: roomPriceTiersSchema,
   sortOrder: z.coerce.number().int().min(0).max(9999),
   published: z.boolean(),
 });
@@ -43,9 +77,7 @@ export type RoomInput = z.infer<typeof roomSchema>;
 const optionalUrl = z.union([z.literal(""), z.url("Enter a valid URL.")]);
 
 export const settingsSchema = z.object({
-  defaultPrice4h: z.coerce.number().int().min(0).max(1_000_000),
-  defaultPriceOvernight: z.coerce.number().int().min(0).max(1_000_000),
-  defaultPrice24h: z.coerce.number().int().min(0).max(1_000_000),
+  priceTiers: defaultPriceTiersSchema,
   phone: z.string().trim().max(40),
   email: z.union([z.literal(""), z.email("Enter a valid email address.")]),
   addressMk: z.string().trim().max(200),

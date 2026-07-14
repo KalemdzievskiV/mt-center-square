@@ -22,6 +22,7 @@ const mk = {
     from: "од",
     perStay: "по престој",
     currency: "ден.",
+    unavailable: "Цена на барање",
     note: "Цените се по апартман. Плаќањето е во готово при пристигнување.",
   },
   rooms: {
@@ -104,6 +105,7 @@ const en: Dictionary = {
     from: "from",
     perStay: "per stay",
     currency: "MKD",
+    unavailable: "Price on request",
     note: "Rates are per apartment. Payment is in cash on arrival.",
   },
   rooms: {

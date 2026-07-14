@@ -14,15 +14,10 @@ model AdminUser {
   createdAt    DateTime @default(now())
 }
 
-/// Singleton row (id = 1) holding site-wide config and the default rate card.
+/// Singleton row (id = 1) holding site-wide config. The default rate card now
+/// lives in DefaultPriceTier, keyed by guest count.
 model Settings {
   id Int @id @default(1)
-
-  // Default rate card, in Macedonian denars (MKD).
-  // A room may override any of these; see Room.price*.
-  defaultPrice4h        Int @default(1200)
-  defaultPriceOvernight Int @default(1500)
-  defaultPrice24h       Int @default(1800)
 
   phone        String @default("+389 70 383 856")
   email        String @default("")
@@ -44,7 +39,7 @@ model Settings {
   aboutMk String @default("")
   aboutEn String @default("")
 
-  checkIn  String @default("15:00")
+  checkIn  String @default("18:00")
   checkOut String @default("11:00")
 
   updatedAt DateTime @updatedAt @default(now())
@@ -67,10 +62,7 @@ model Room {
   /// Amenity keys resolved against the i18n amenity dictionary (e.g. "wifi", "ac").
   amenities String[] @default([])
 
-  /// Null means "inherit the matching Settings.defaultPrice*".
-  price4h        Int?
-  priceOvernight Int?
-  price24h       Int?
+  priceTiers RoomPriceTier[]
 
   images RoomImage[]
 
@@ -78,6 +70,32 @@ model Room {
   updatedAt DateTime @updatedAt
 
   @@index([published, sortOrder])
+}
+
+/// Per-room price override for one exact guest count. A null duration inherits
+/// the matching DefaultPriceTier for the same guest count.
+model RoomPriceTier {
+  id     String @id @default(cuid())
+  roomId String
+  room   Room   @relation(fields: [roomId], references: [id], onDelete: Cascade)
+
+  guests         Int
+  price4h        Int?
+  priceOvernight Int?
+  price24h       Int?
+
+  @@unique([roomId, guests])
+  @@index([roomId])
+}
+
+/// Site-wide default rate card, one row per exact guest count. Every price is
+/// required — there is nothing further to inherit from.
+model DefaultPriceTier {
+  id             String @id @default(cuid())
+  guests         Int    @unique
+  price4h        Int
+  priceOvernight Int
+  price24h       Int
 }
 
 model RoomImage {
